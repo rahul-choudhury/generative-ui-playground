@@ -26,8 +26,6 @@ export type PassOptions = {
 export interface Provider {
   /** Whether its API key is set. Unconfigured providers' models aren't offered. */
   configured: boolean
-  /** Its model when the client doesn't pick one (from e.g. OPENAI_MODEL). */
-  defaultModel: string
   /** One reply to the conversation so far (see history.ts for the shared walk). */
   startTurn(messages: Message[]): Turn
 }
@@ -46,7 +44,6 @@ export interface Turn {
   addToolOutputs(outputs: { id: string; output: string }[]): void
 }
 
-/** In order of preference for the server's default model. */
 const providers: Record<ProviderId, Provider> = { openai, anthropic }
 
 /** What the model selector offers: priced models from configured providers. */
@@ -56,8 +53,11 @@ export const selectableModels: ModelOption[] = listModels().filter(
 
 export const isSelectableModel = (id: string) => selectableModels.some((option) => option.id === id)
 
-/** The first configured provider's default; undefined when no key is set. */
-export const defaultModel: string | undefined = Object.values(providers).find((p) => p.configured)?.defaultModel
+/**
+ * The model used when the client doesn't pick one: DEFAULT_MODEL, else the
+ * first selectable one in models.ts. Undefined when no provider is configured.
+ */
+export const defaultModel: string | undefined = process.env.DEFAULT_MODEL || selectableModels[0]?.id
 
 /** The provider that serves a model from the price table. */
 export function providerFor(model: string): Provider {
@@ -67,19 +67,17 @@ export function providerFor(model: string): Provider {
 }
 
 /**
- * Each configured provider's default model must be in the price table and
- * belong to that provider: the browser falls back to the server's default
- * and sends it with every message, so a bad one would fail every request.
- * Returns what's wrong, for the server to refuse to start with.
+ * The default must be selectable: the browser falls back to it and sends it
+ * with every message, so a bad one would fail every request. Returns what's
+ * wrong, for the server to refuse to start with.
  */
 export function configurationProblems(): string[] {
-  if (defaultModel === undefined) return ["No provider is configured: set OPENAI_API_KEY or ANTHROPIC_API_KEY."]
-  return Object.entries(providers).flatMap(([id, provider]) =>
-    provider.configured && modelProvider(provider.defaultModel) !== id
-      ? [
-          `The default ${id} model "${provider.defaultModel}" has no ${id} prices in server/llm/models.ts. ` +
-            `Add them, or pick one of: ${selectableModels.map((m) => m.id).join(", ")}.`,
-        ]
-      : []
-  )
+  if (selectableModels.length === 0) return ["No provider is configured: set OPENAI_API_KEY or ANTHROPIC_API_KEY."]
+  if (!isSelectableModel(defaultModel!)) {
+    return [
+      `DEFAULT_MODEL is "${defaultModel}", which isn't priced in server/llm/models.ts or whose provider has no API key. ` +
+        `Pick one of: ${selectableModels.map((m) => m.id).join(", ")}.`,
+    ]
+  }
+  return []
 }

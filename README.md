@@ -19,7 +19,7 @@ React + Vite · Hono on Bun · OpenAI Responses API · [@rahul-choudhury/ui](htt
 
 ## Run it
 
-Put your key in `.env` (see `.env.example`; `OPENAI_MODEL` is optional), then:
+Put your key in `.env` (see `.env.example`; `DEFAULT_MODEL` is optional and can name any provider's model), then:
 
 ```sh
 bun install

@@ -8,8 +8,6 @@ export const configured = Boolean(process.env.OPENAI_API_KEY)
 let instance: OpenAI | undefined
 export const client = () => (instance ??= new OpenAI())
 
-export const model = process.env.OPENAI_MODEL ?? "gpt-6-luna"
-
 const EFFORTS = ["none", "minimal", "low", "medium", "high", "xhigh", "max"] as const
 
 /**

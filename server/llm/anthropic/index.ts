@@ -6,13 +6,12 @@ import type { ContentBlock, MessageParam, RawMessageStreamEvent } from "@anthrop
 import type { Message, StreamEvent } from "../../../shared/protocol"
 import type { PassOptions, Provider, Turn } from "../provider"
 import { systemPrompt } from "../system-prompt"
-import { client, configured, MAX_OUTPUT_TOKENS, model as defaultModel } from "./client"
+import { client, configured, MAX_OUTPUT_TOKENS } from "./client"
 import { contentToInput, toAnthropicMessages, toAnthropicTool } from "./convert"
 import { toUsage } from "./usage"
 
 export const anthropic: Provider = {
   configured,
-  defaultModel,
   startTurn(messages: Message[]): Turn {
     let input = toAnthropicMessages(messages)
     let content: ContentBlock[] = []

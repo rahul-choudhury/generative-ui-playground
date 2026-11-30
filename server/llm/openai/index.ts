@@ -10,13 +10,12 @@ import type {
 import type { Message, StreamEvent } from "../../../shared/protocol"
 import type { PassOptions, Provider, Turn } from "../provider"
 import { systemPrompt } from "../system-prompt"
-import { client, configured, model as defaultModel, reasoningEffort } from "./client"
+import { client, configured, reasoningEffort } from "./client"
 import { outputToInput, toOpenAIInput, toOpenAITool } from "./convert"
 import { toUsage } from "./usage"
 
 export const openai: Provider = {
   configured,
-  defaultModel,
   startTurn(messages: Message[]): Turn {
     let input = toOpenAIInput(messages)
     let output: ResponseOutputItem[] = []

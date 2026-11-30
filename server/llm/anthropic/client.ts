@@ -7,8 +7,6 @@ export const configured = Boolean(process.env.ANTHROPIC_API_KEY)
 let instance: Anthropic | undefined
 export const client = () => (instance ??= new Anthropic())
 
-export const model = process.env.ANTHROPIC_MODEL ?? "claude-haiku-5-5"
-
 /**
  * Required by the API. Replies here are short; this only stops a runaway.
  * models.ts subtracts it from the 1M context window for maxInputTokens.
