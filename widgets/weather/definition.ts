@@ -129,6 +129,8 @@ export const weather = defineWidget({
     "question from those figures in a sentence or two, without repeating the whole card.",
     "If their request also needs another widget (e.g. 'what should I pack?' needs a packing checklist),",
     "call it then, using the figures.",
+    "Call it for any place the user names, even one you don't recognise: the app looks it up and tells you",
+    "if it can't find it. Don't decide yourself that a place doesn't exist.",
     "Never state weather figures you weren't given.",
   ].join(" "),
   schema: weatherSchema,

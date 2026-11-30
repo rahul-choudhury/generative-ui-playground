@@ -14,7 +14,9 @@ export const choicesSchema = z.object({
     )
     .min(2)
     .max(4)
-    .describe("2–4 distinct, mutually exclusive options. No 'Other': the user can always type instead."),
+    .describe(
+      "2–4 distinct, mutually exclusive options; never more than 4, so keep the 4 that matter most. No 'Other': the user can always type instead."
+    ),
 })
 
 export type ChoicesArgs = z.infer<typeof choicesSchema>
@@ -27,7 +29,7 @@ export const choices = defineWidget({
   name: "show_choices",
   label: "choice",
   description: [
-    "Ask the user to pick one of 2–4 options, shown as buttons; their pick comes back as their next message.",
+    "Ask the user to pick one of 2–4 options (at most 4), shown as buttons; their pick comes back as their next message.",
     "Use only when the request is ambiguous in a way that changes your answer and only the user can resolve it:",
     "e.g. 'plan a trip' (what kind?), 'pick a laptop' (main use?).",
     "Do not use when a sensible default exists (just state your assumption and answer),",
