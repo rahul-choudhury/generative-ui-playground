@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test"
+import { z } from "zod"
 import { toOpenAIInput } from "../../server/llm/openai/convert"
 import type { Message } from "../../shared/protocol"
+import { validateWidget } from "../validate"
 import { choices, type ChoicesArgs } from "./definition"
 
 const args: ChoicesArgs = {
@@ -55,5 +57,19 @@ describe("choices state", () => {
       },
       { role: "user", content: "City break" },
     ])
+  })
+})
+
+describe("choices options", () => {
+  const five = ["A", "B", "C", "D", "E"].map((label) => ({ label, description: null }))
+
+  test("more than 4 options are cut to the first 4, not rejected", () => {
+    const result = validateWidget("show_choices", { question: "Which?", options: five })
+    expect(result).toEqual({ status: "ok", data: { question: "Which?", options: five.slice(0, 4) } })
+  })
+
+  test("the model is still told the limit, which OpenAI's strict mode enforces", () => {
+    const options = z.toJSONSchema(choices.schema).properties?.options as { maxItems?: number }
+    expect(options.maxItems).toBe(4)
   })
 })

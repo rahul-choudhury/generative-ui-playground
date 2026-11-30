@@ -3,20 +3,27 @@ import { defineWidget, text } from "../define"
 
 export const choicesSchema = z.object({
   question: text().describe("The question, short and direct, e.g. 'What kind of trip are you planning?'."),
-  options: z
-    .array(
-      z.object({
-        label: text().describe("The answer as the user would say it, 1–5 words, e.g. 'City break'."),
-        description: text()
-          .nullable()
-          .describe("One short line on what picking this means, or null if the label says it all."),
-      })
-    )
-    .min(2)
-    .max(4)
-    .describe(
-      "2–4 distinct, mutually exclusive options; never more than 4, so keep the 4 that matter most. No 'Other': the user can always type instead."
-    ),
+  // Capped in code: Anthropic's strict mode can't enforce maxItems, and
+  // Haiku was seen sending 5. Extra options are dropped (the user can still
+  // type any answer) rather than failing the whole widget. The JSON Schema
+  // the model sees is unchanged, maxItems included.
+  options: z.preprocess(
+    (options) => (Array.isArray(options) ? options.slice(0, 4) : options),
+    z
+      .array(
+        z.object({
+          label: text().describe("The answer as the user would say it, 1–5 words, e.g. 'City break'."),
+          description: text()
+            .nullable()
+            .describe("One short line on what picking this means, or null if the label says it all."),
+        })
+      )
+      .min(2)
+      .max(4)
+      .describe(
+        "2–4 distinct, mutually exclusive options; never more than 4, so keep the 4 that matter most. No 'Other': the user can always type instead."
+      )
+  ),
 })
 
 export type ChoicesArgs = z.infer<typeof choicesSchema>

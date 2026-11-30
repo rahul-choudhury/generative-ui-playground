@@ -3,6 +3,7 @@
  * that inspects one turn's outcome and returns a failure message or null.
  * All plain code, no model-as-judge: cheaper, and deterministic.
  */
+import { validateWidget } from "../widgets/validate"
 import type { Check, TurnOutcome, WidgetCall } from "./harness"
 
 const describe = (turn: TurnOutcome) =>
@@ -41,7 +42,11 @@ export const args =
   (turn) => {
     const widget = find(turn, name)
     if (!widget) return `expected ${name} (to check: ${what}), got ${describe(turn)}`
-    return test(widget.args as A) ? null : `${name}: expected ${what}, got ${JSON.stringify(widget.args)}`
+    // Judge what the user saw: the arguments after validation (e.g. extra
+    // choices dropped), not the model's raw call.
+    const result = validateWidget(name, widget.args)
+    if (result.status !== "ok") return `${name}: not shown, so can't check ${what}: ${JSON.stringify(widget.args)}`
+    return test(result.data as A) ? null : `${name}: expected ${what}, got ${JSON.stringify(result.data)}`
   }
 
 /** The fetched result for a data widget had this status. */
