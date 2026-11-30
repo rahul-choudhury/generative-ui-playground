@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { Message, Part } from "../../shared/protocol"
-import { toOpenAIInput } from "./history"
+import { toOpenAIInput } from "./openai/convert"
 
 const user = (text: string): Message => ({
   id: crypto.randomUUID(),

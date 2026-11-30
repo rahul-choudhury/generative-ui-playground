@@ -1,43 +1,46 @@
 /**
- * Our message shape → Responses API input items, keeping part order.
- * Deliberately free of the OpenAI client so it can be unit-tested.
+ * Our message shape → a provider-neutral history, keeping part order. Each
+ * provider translates these items into its own input format.
+ * Deliberately free of any SDK so it can be unit-tested.
  */
-import type { ResponseInputItem } from "openai/resources/responses/responses"
 import type { Message, WidgetPart, WidgetStatePart } from "../../shared/protocol"
 import type { WidgetDefinition } from "../../widgets/define"
 import { getDefinition } from "../../widgets/definitions"
 import { validateWidget } from "../../widgets/validate"
 
+export type HistoryItem =
+  | { type: "message"; role: "user" | "assistant"; text: string }
+  /** A widget call and what the model is told about it (see widgetOutput). */
+  | { type: "tool-call"; id: string; name: string; args: unknown; output: string }
+
 /** What history needs to know about a widget to describe changes to it. */
 type TrackedWidget = { definition: WidgetDefinition; args: Record<string, unknown>; state: unknown }
 
 /**
- * A widget part becomes a function_call plus its function_call_output: the
- * API rejects a call without a matching output. We send only call_id (never
- * OpenAI's item ids) because with store: false those items don't exist
- * server-side.
+ * A widget part becomes a tool call with its output: APIs reject a call
+ * without a matching output.
  *
  * A widget-state part (on a user message) becomes a short note, placed just
  * before the user's text, saying what they changed since the model last
- * heard. History only ever grows at the end this way, which keeps OpenAI's
- * prompt cache valid: rewriting an earlier function_call_output on every tick
- * would invalidate everything after it.
+ * heard. History only ever grows at the end this way, which keeps the
+ * provider's prompt cache valid: rewriting an earlier tool output on every
+ * tick would invalidate everything after it.
  */
-export function toOpenAIInput(messages: Message[]): ResponseInputItem[] {
-  const items: ResponseInputItem[] = []
+export function toHistory(messages: Message[]): HistoryItem[] {
+  const items: HistoryItem[] = []
   // Walked in order, so each snapshot is compared with the previous one.
   const widgets = new Map<string, TrackedWidget>()
 
   for (const message of messages) {
     let text = ""
     const flushText = () => {
-      if (text) items.push({ role: message.role, content: text })
+      if (text) items.push({ type: "message", role: message.role, text })
       text = ""
     }
     const events: string[] = []
     const flushEvents = () => {
       if (events.length === 0) return
-      items.push({ role: "user", content: formatEvents(events) })
+      items.push({ type: "message", role: "user", text: formatEvents(events) })
       events.length = 0
     }
 
@@ -58,13 +61,7 @@ export function toOpenAIInput(messages: Message[]): ResponseInputItem[] {
           // A widget interrupted mid-stream (Stop) never got arguments; drop it.
           if (part.args === undefined) break
           flushText()
-          items.push({
-            type: "function_call",
-            call_id: part.id,
-            name: part.name,
-            arguments: JSON.stringify(part.args),
-          })
-          items.push({ type: "function_call_output", call_id: part.id, output: widgetOutput(part) })
+          items.push({ type: "tool-call", id: part.id, name: part.name, args: part.args, output: widgetOutput(part) })
           track(part, widgets)
           break
         }
@@ -82,7 +79,7 @@ export function toOpenAIInput(messages: Message[]): ResponseInputItem[] {
  * than trusted from the client, using the same check the client renders with,
  * so the model hears the truth: e.g. if its arguments were rejected, the next
  * turn knows the user saw an error, not the widget. Never changes afterwards
- * (see toOpenAIInput); later interaction arrives as events instead.
+ * (see toHistory); later interaction arrives as events instead.
  */
 export function widgetOutput(part: WidgetPart): string {
   const result = validateWidget(part.name, part.args)

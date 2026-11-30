@@ -10,7 +10,7 @@
  * if any case fails.
  */
 import { mkdir } from "node:fs/promises"
-import { model, reasoningEffort } from "../server/llm/openai"
+import { model, reasoningEffort } from "../server/llm/openai/client"
 import { cases } from "./cases"
 import { runCase, type Case, type CaseRun, type TurnOutcome } from "./harness"
 

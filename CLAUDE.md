@@ -16,7 +16,7 @@ Stack: React + Vite client, Hono on Bun server, OpenAI Responses API via the raw
 - **Tool schemas use OpenAI strict mode**: every field is required, so "optional" means `.nullable()`. Strict mode does not enforce `.refine()` or non-blank strings; use `text()` from `widgets/define.ts`, and rely on Zod validation for the rest.
 - **History must stay append-only**: never rewrite an earlier `function_call_output` (it breaks prompt caching). Widget interaction reaches the model as `<widget_events>` notes on the next user message.
 - **Tune model behaviour with evals, not intuition**: fixes in one description often regress other cases. Rules that must hold are enforced in code (see tool exclusion in `server/llm/stream.ts`).
-- **Only `server/llm/` knows OpenAI**; the client/server protocol in `shared/protocol.ts` is provider-neutral. Keep it that way.
+- **Only `server/llm/openai/` knows OpenAI**; the rest of `server/llm/` talks to it through the `Provider` interface in `server/llm/provider.ts`, and the client/server protocol in `shared/protocol.ts` is provider-neutral. Keep it that way.
 - **Prices are hand-maintained** in `server/llm/models.ts`; the server refuses to start if `OPENAI_MODEL` isn't priced there.
 - **Wikimedia (recipe photos) allows ~10 requests/min anonymously**: don't hit it in tests; use fakes and `server/widgets/fixtures/`.
 - `*.md` is gitignored; add a Markdown file deliberately with `git add -f`.

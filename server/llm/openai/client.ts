@@ -1,7 +1,7 @@
 import OpenAI from "openai"
 import type { ReasoningEffort } from "openai/resources/shared"
 
-export const openai = new OpenAI() // reads OPENAI_API_KEY from the environment
+export const client = new OpenAI() // reads OPENAI_API_KEY from the environment
 
 export const model = process.env.OPENAI_MODEL ?? "gpt-6-luna"
 

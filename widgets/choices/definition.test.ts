@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { toOpenAIInput } from "../../server/llm/history"
+import { toOpenAIInput } from "../../server/llm/openai/convert"
 import type { Message } from "../../shared/protocol"
 import { choices, type ChoicesArgs } from "./definition"
 
