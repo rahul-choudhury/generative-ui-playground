@@ -1,26 +1,18 @@
 import { Hono } from "hono"
 import { stream } from "hono/streaming"
 import { ChatRequestSchema, type ModelsResponse } from "../shared/protocol"
-import { isSelectableModel, listModels } from "./llm/models"
-import { provider } from "./llm/provider"
+import { configurationProblems, defaultModel, isSelectableModel, selectableModels } from "./llm/provider"
 import { streamChat } from "./llm/stream"
 
-// The default must be selectable: the browser falls back to it and sends it
-// with every message, and /api/chat only accepts models from the price
-// table. An unpriced default would make every message fail with a 400, so
-// fail here at startup instead, with the fix in the message.
-if (!isSelectableModel(provider.defaultModel)) {
-  const known = listModels().map((m) => m.id).join(", ")
-  throw new Error(
-    `OPENAI_MODEL is "${provider.defaultModel}", which has no prices in server/llm/models.ts. ` +
-      `Add its prices there, or set OPENAI_MODEL to one of: ${known}.`
-  )
-}
+// Fail at startup, with the fix in the message, rather than on every
+// message (see configurationProblems).
+const problems = configurationProblems()
+if (problems.length > 0) throw new Error(problems.join("\n"))
 
 const app = new Hono()
 
 /** What the model selector offers: priced models, and the server default. */
-app.get("/api/models", (c) => c.json({ models: listModels(), default: provider.defaultModel } satisfies ModelsResponse))
+app.get("/api/models", (c) => c.json({ models: selectableModels, default: defaultModel! } satisfies ModelsResponse))
 
 app.post("/api/chat", async (c) => {
   const parsed = ChatRequestSchema.safeParse(await c.req.json().catch(() => null))
@@ -29,7 +21,7 @@ app.post("/api/chat", async (c) => {
   }
 
   // The client may only pick from the list above: a model name from the
-  // browser is never passed to OpenAI unchecked.
+  // browser is never passed to a provider unchecked.
   const { messages, model } = parsed.data
   if (model !== undefined && !isSelectableModel(model)) {
     return c.json({ error: `Unknown model "${model}"` }, 400)
@@ -39,7 +31,7 @@ app.post("/api/chat", async (c) => {
   c.header("Cache-Control", "no-cache")
 
   // Fires when the client disconnects (e.g. the Stop button), which aborts
-  // the OpenAI request too.
+  // the provider's request too.
   const signal = c.req.raw.signal
 
   return stream(c, async (s) => {

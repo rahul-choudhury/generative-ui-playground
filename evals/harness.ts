@@ -47,7 +47,10 @@ export type TurnOutcome = {
 
 export type CaseRun = { passed: boolean; failures: string[]; turns: TurnOutcome[]; costUsd: number }
 
-export async function runCase(testCase: Case, { timeoutMs = 120_000 } = {}): Promise<CaseRun> {
+export async function runCase(
+  testCase: Case,
+  { model, timeoutMs = 120_000 }: { model?: string; timeoutMs?: number } = {}
+): Promise<CaseRun> {
   const messages: Message[] = []
   const turns: TurnOutcome[] = []
   const failures: string[] = []
@@ -60,7 +63,7 @@ export async function runCase(testCase: Case, { timeoutMs = 120_000 } = {}): Pro
     }
     messages.push(user)
 
-    const outcome = await runTurn(messages, timeoutMs)
+    const outcome = await runTurn(messages, model, timeoutMs)
     turns.push(outcome)
     messages.push({ id: crypto.randomUUID(), role: "assistant", parts: outcome.parts })
 
@@ -117,7 +120,7 @@ export function lastWidget(turns: TurnOutcome[], name: string): WidgetCall | und
 }
 
 /** Collapse the event stream into parts, the way the client does. */
-async function runTurn(messages: Message[], timeoutMs: number): Promise<TurnOutcome> {
+async function runTurn(messages: Message[], model: string | undefined, timeoutMs: number): Promise<TurnOutcome> {
   const parts: Part[] = []
   const widgets = new Map<string, WidgetCall>()
   let requests = 0
@@ -160,7 +163,7 @@ async function runTurn(messages: Message[], timeoutMs: number): Promise<TurnOutc
   const started = performance.now()
   const signal = AbortSignal.timeout(timeoutMs)
   try {
-    for await (const event of streamChat(messages, signal, { data: fixedData })) apply(event)
+    for await (const event of streamChat(messages, signal, { data: fixedData, model })) apply(event)
   } catch (e) {
     error = signal.aborted ? `timed out after ${timeoutMs / 1000}s` : String(e)
   }

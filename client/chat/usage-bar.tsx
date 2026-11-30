@@ -111,7 +111,7 @@ export function UsageBar({ messages }: { messages: ChatMessage[] }) {
                   {s.modelCount > 1 && ` (this conversation used ${s.modelCount} models)`}.
                 </p>
               )}
-              {s.serviceTier && <p>Priced at OpenAI {s.serviceTier} rates.</p>}
+              {s.serviceTier && <p>Priced at {s.serviceTier} rates.</p>}
             </div>
           )}
         </PopoverContent>

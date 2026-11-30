@@ -4,13 +4,16 @@
  *   bun run evals                     every case once
  *   bun run evals --runs 3            each case 3×, to expose flaky behaviour
  *   bun run evals --filter weather    only cases whose name or group matches
+ *   bun run evals --model claude-haiku-5-5   another model (default: the server's)
  *
  * Separate from `bun test`: it calls the real model, so it costs money
  * (about a cent per full run) and results vary between runs. Exits non-zero
  * if any case fails.
  */
 import { mkdir } from "node:fs/promises"
-import { model, reasoningEffort } from "../server/llm/openai/client"
+import { modelProvider } from "../server/llm/models"
+import { reasoningEffort as openaiEffort } from "../server/llm/openai/client"
+import { defaultModel, isSelectableModel } from "../server/llm/provider"
 import { cases } from "./cases"
 import { runCase, type Case, type CaseRun, type TurnOutcome } from "./harness"
 
@@ -22,6 +25,12 @@ const flag = (name: string) => {
 const runs = Number(flag("runs") ?? 1)
 const filter = flag("filter")?.toLowerCase()
 const concurrency = Number(flag("concurrency") ?? 6)
+const model = flag("model") ?? defaultModel
+if (!model || !isSelectableModel(model)) {
+  console.error(`Model "${model}" isn't priced in server/llm/models.ts, or its provider has no API key.`)
+  process.exit(1)
+}
+const reasoningEffort = modelProvider(model) === "openai" ? openaiEffort : undefined
 
 const selected = cases.filter((c) => !filter || `${c.group} ${c.name}`.toLowerCase().includes(filter))
 if (selected.length === 0) {
@@ -37,7 +46,7 @@ let done = 0
 
 async function worker() {
   for (let job = jobs.shift(); job; job = jobs.shift()) {
-    const run = await runCase(job)
+    const run = await runCase(job, { model })
     results.get(job)!.push(run)
     process.stdout.write(`\r  ${++done}/${selected.length * runs} runs`)
   }

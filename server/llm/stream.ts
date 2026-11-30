@@ -3,11 +3,11 @@ import { definitions, getDefinition } from "../../widgets/definitions"
 import { validateWidget } from "../../widgets/validate"
 import { hasResolver, resolveWidget } from "../widgets/resolvers"
 import { widgetOutput } from "./history"
-import { provider, type ToolCall } from "./provider"
+import { defaultModel, providerFor, type ToolCall } from "./provider"
 
 /**
- * One reply, as our own StreamEvents, from whichever provider is active
- * (see provider.ts). Provider-neutral: the provider streams each model
+ * One reply, as our own StreamEvents, from the provider that serves the
+ * model (see provider.ts). Provider-neutral: the provider streams each model
  * request; this decides what to offer it and whether to ask again.
  *
  * Usually one model request per turn: a widget call ends the reply. Data
@@ -26,17 +26,17 @@ const liveData: DataSource = { hasResolver, resolveWidget }
 export type StreamOptions = {
   /** Where data widgets get their data (evals pass fixed data). */
   data?: DataSource
-  /** Which model to use; must already be validated. Defaults to the provider's. */
+  /** Which model to use; must already be validated. Defaults to the server's. */
   model?: string
 }
 
 export async function* streamChat(
   messages: Message[],
   signal: AbortSignal,
-  { data = liveData, model = provider.defaultModel }: StreamOptions = {}
+  { data = liveData, model = defaultModel! }: StreamOptions = {}
 ): AsyncGenerator<StreamEvent> {
   try {
-    const turn = provider.startTurn(messages)
+    const turn = providerFor(model).startTurn(messages)
 
     // Rules enforced by which tools are offered, not just asked for in
     // descriptions (evals showed the model breaking them occasionally):

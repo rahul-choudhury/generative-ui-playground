@@ -10,11 +10,12 @@ import type {
 import type { Message, StreamEvent } from "../../../shared/protocol"
 import type { PassOptions, Provider, Turn } from "../provider"
 import { systemPrompt } from "../system-prompt"
-import { client, model as defaultModel, reasoningEffort } from "./client"
+import { client, configured, model as defaultModel, reasoningEffort } from "./client"
 import { outputToInput, toOpenAIInput, toOpenAITool } from "./convert"
 import { toUsage } from "./usage"
 
 export const openai: Provider = {
+  configured,
   defaultModel,
   startTurn(messages: Message[]): Turn {
     let input = toOpenAIInput(messages)
@@ -49,7 +50,7 @@ async function* streamPass(
   input: ResponseInputItem[],
   { model, tools, signal, onToolCall }: PassOptions
 ): AsyncGenerator<StreamEvent, PassOutcome> {
-  const stream = await client.responses.create(
+  const stream = await client().responses.create(
     {
       model,
       instructions: systemPrompt,

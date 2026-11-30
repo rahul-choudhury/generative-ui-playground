@@ -11,6 +11,7 @@
     "evals": "bun evals/run.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "@base-ui/react": "^1.9.0",
     "@fontsource/libre-caslon-condensed": "^5.3.1",
     "@phosphor-icons/react": "^2.1.10",
