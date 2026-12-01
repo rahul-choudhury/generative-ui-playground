@@ -8,8 +8,8 @@
  *   bun run evals --runs 3 --save-baseline   accept these pass rates as the baseline
  *
  * Separate from `bun test`: it calls the real model, so it costs money
- * (Sonnet is ~$2 a full run with --runs 3; use --filter) and results vary
- * between runs.
+ * (about 12 cents a full Haiku run with --runs 3, 2 cents on Luna) and
+ * results vary between runs.
  *
  * Models are random, so one slip in a few runs isn't news. Each case's pass
  * rate is compared with the model's baseline (evals/baselines/<model>.json,

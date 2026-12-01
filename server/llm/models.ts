@@ -23,15 +23,15 @@ type Rates = {
   output: number // reasoning tokens are billed as output
 }
 
-export type Tier = "standard" | "flex" | "fast" | "ultrafast"
+export type Tier = "standard" | "flex" | "fast"
 
 type ModelInfo = {
   provider: ProviderId
   /** Shown in the model selector. */
   label: string
   maxInputTokens: number
-  /** Above this many input tokens, the ENTIRE request uses `long` rates. Null: no such step. */
-  longContextThreshold: number | null
+  /** Above this many input tokens, the ENTIRE request uses `long` rates. */
+  longContextThreshold: number
   tiers: Partial<Record<Tier, { short: Rates; long: Rates }>>
 }
 
@@ -56,55 +56,7 @@ const MODELS: Record<string, ModelInfo> = {
       },
     },
   },
-  // https://developers.openai.com/api/docs/models/gpt-6.1-terra, checked
-  // 2026-11-06. ~10× Luna; note cached input is 95% off here, not 90%.
-  "gpt-6.1-terra": {
-    provider: "openai",
-    label: "GPT-6.1 Terra",
-    maxInputTokens: 922_000, // context window is 1,050,000 incl. 128,000 output
-    longContextThreshold: 272_000,
-    tiers: {
-      standard: {
-        short: { input: 1.0, cachedInput: 0.05, cacheWrite: 1.25, cacheWriteExtended: 2.5, output: 5.0 },
-        long: { input: 2.0, cachedInput: 0.1, cacheWrite: 2.5, cacheWriteExtended: 5.0, output: 7.5 },
-      },
-      flex: {
-        short: { input: 0.5, cachedInput: 0.025, cacheWrite: 0.625, cacheWriteExtended: 1.25, output: 2.5 },
-        long: { input: 1.0, cachedInput: 0.05, cacheWrite: 1.25, cacheWriteExtended: 2.5, output: 3.75 },
-      },
-      fast: {
-        short: { input: 2.0, cachedInput: 0.1, cacheWrite: 2.5, cacheWriteExtended: 5.0, output: 10.0 },
-        long: { input: 4.0, cachedInput: 0.2, cacheWrite: 5.0, cacheWriteExtended: 10.0, output: 15.0 },
-      },
-    },
-  },
-  // https://developers.openai.com/api/docs/models/gpt-6.1-sol, checked
-  // 2026-11-06. 2× Terra, 20× Luna; the only one offered on Ultrafast.
-  "gpt-6.1-sol": {
-    provider: "openai",
-    label: "GPT-6.1 Sol",
-    maxInputTokens: 922_000, // context window is 1,050,000 incl. 128,000 output
-    longContextThreshold: 272_000,
-    tiers: {
-      standard: {
-        short: { input: 2.0, cachedInput: 0.1, cacheWrite: 2.5, cacheWriteExtended: 5.0, output: 10.0 },
-        long: { input: 4.0, cachedInput: 0.2, cacheWrite: 5.0, cacheWriteExtended: 10.0, output: 15.0 },
-      },
-      flex: {
-        short: { input: 1.0, cachedInput: 0.05, cacheWrite: 1.25, cacheWriteExtended: 2.5, output: 5.0 },
-        long: { input: 2.0, cachedInput: 0.1, cacheWrite: 2.5, cacheWriteExtended: 5.0, output: 7.5 },
-      },
-      fast: {
-        short: { input: 4.0, cachedInput: 0.2, cacheWrite: 5.0, cacheWriteExtended: 10.0, output: 20.0 },
-        long: { input: 8.0, cachedInput: 0.4, cacheWrite: 10.0, cacheWriteExtended: 20.0, output: 30.0 },
-      },
-      ultrafast: {
-        short: { input: 12.0, cachedInput: 0.6, cacheWrite: 15.0, cacheWriteExtended: 30.0, output: 60.0 },
-        long: { input: 24.0, cachedInput: 1.2, cacheWrite: 30.0, cacheWriteExtended: 60.0, output: 90.0 },
-      },
-    },
-  },
-  // Anthropic. Context windows are 1M tokens; maxInputTokens leaves room
+  // Anthropic. The context window is 1M tokens; maxInputTokens leaves room
   // for the max_tokens the provider asks for (32,000).
   "claude-haiku-5-5": {
     provider: "anthropic",
@@ -115,31 +67,6 @@ const MODELS: Record<string, ModelInfo> = {
       standard: {
         short: { input: 0.1, cachedInput: 0.01, cacheWrite: 0.125, cacheWriteExtended: 0.2, output: 0.5 },
         long: { input: 0.5, cachedInput: 0.05, cacheWrite: 0.625, cacheWriteExtended: 1.0, output: 2.5 },
-      },
-    },
-  },
-  // No long-context step: the whole 1M window is billed at one rate.
-  "claude-sonnet-5-5": {
-    provider: "anthropic",
-    label: "Claude Sonnet 5.5",
-    maxInputTokens: 968_000,
-    longContextThreshold: null,
-    tiers: {
-      standard: {
-        short: { input: 2.0, cachedInput: 0.1, cacheWrite: 2.5, cacheWriteExtended: 4.0, output: 10.0 },
-        long: { input: 2.0, cachedInput: 0.1, cacheWrite: 2.5, cacheWriteExtended: 4.0, output: 10.0 },
-      },
-    },
-  },
-  "claude-opus-5-5": {
-    provider: "anthropic",
-    label: "Claude Opus 5.5",
-    maxInputTokens: 968_000,
-    longContextThreshold: null,
-    tiers: {
-      standard: {
-        short: { input: 4.0, cachedInput: 0.2, cacheWrite: 5.0, cacheWriteExtended: 8.0, output: 20.0 },
-        long: { input: 4.0, cachedInput: 0.2, cacheWrite: 5.0, cacheWriteExtended: 8.0, output: 20.0 },
       },
     },
   },
@@ -175,7 +102,7 @@ export function priceUsage(modelName: string, tier: Tier | null, tokens: TokenCo
   let costUsd: number | null = null
   if (model && prices) {
     // Over the threshold, the whole request is billed at long-context rates.
-    const long = model.longContextThreshold !== null && input > model.longContextThreshold
+    const long = input > model.longContextThreshold
     const rates = long ? prices.long : prices.short
     // cached and writes are subsets of input; don't double-count them.
     const plainInput = input - cached - writes

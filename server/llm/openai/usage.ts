@@ -13,8 +13,6 @@ function toTier(serviceTier: Response["service_tier"]): Tier | null {
     case "priority": // renamed to "fast" on 2026-07-30
     case "fast":
       return "fast"
-    case "ultrafast":
-      return "ultrafast"
     default:
       return null // scale, unknown → don't guess
   }
