@@ -28,6 +28,14 @@ export const notUses =
   (turn) =>
     find(turn, name) ? `expected no ${name}, but it was called` : null
 
+/** The turn calls this widget at most once (e.g. no refetch in the second pass). */
+export const once =
+  (name: string): Check =>
+  (turn) => {
+    const count = turn.widgets.filter((w) => w.name === name).length
+    return count <= 1 ? null : `expected ${name} at most once, got ${count} calls`
+  }
+
 /** Every widget called is one of these. */
 export const onlyFrom =
   (...names: string[]): Check =>

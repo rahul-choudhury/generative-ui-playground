@@ -3,7 +3,7 @@
  * conversation with expectations per turn. Add cases with every widget, and
  * especially cases where a widget should NOT be used.
  */
-import { args, conversation, noWidget, notUses, onlyFrom, requests, resultStatus, text, textBefore, textNot, uses } from "./checks"
+import { args, conversation, noWidget, notUses, once, onlyFrom, requests, resultStatus, text, textBefore, textNot, uses } from "./checks"
 import { NOT_A_PLACE } from "./fixed-data"
 import { lastWidget, type Case } from "./harness"
 
@@ -61,7 +61,7 @@ export const cases: Case[] = [
     turns: [
       {
         user: "What's the weather in Oslo?",
-        expect: [uses("show_weather"), onlyFrom("show_weather"), args<WeatherArgs>("show_weather", "location Oslo", (a) => /oslo/i.test(a.location)), resultStatus("show_weather", "ok")],
+        expect: [uses("show_weather"), onlyFrom("show_weather"), once("show_weather"), args<WeatherArgs>("show_weather", "location Oslo", (a) => /oslo/i.test(a.location)), resultStatus("show_weather", "ok")],
       },
     ],
   },
@@ -110,7 +110,7 @@ export const cases: Case[] = [
     turns: [
       {
         user: "What should I pack for Oslo this weekend?",
-        expect: [uses("show_checklist"), onlyFrom("show_checklist", "show_weather")],
+        expect: [uses("show_checklist"), onlyFrom("show_checklist", "show_weather"), once("show_weather")],
       },
     ],
   },
@@ -134,9 +134,13 @@ export const cases: Case[] = [
         expect: [
           notUses("show_choices"),
           // A follow-up question after a real recommendation is fine; a reply
-          // that is nothing but questions is not.
+          // that is nothing but questions is not. A comparison's verdict is
+          // a recommendation too (Sonnet answers with only the table).
           conversation("a real answer, not only more questions", (turns) => {
-            const statements = turns.at(-1)!.text.split(/(?<=[.!?])\s+/).filter((s) => !s.trim().endsWith("?"))
+            const turn = turns.at(-1)!
+            const verdict = turn.widgets.find((w) => w.name === "show_comparison")?.args as { verdict?: unknown } | undefined
+            const answer = [turn.text, typeof verdict?.verdict === "string" ? verdict.verdict : ""].join(" ")
+            const statements = answer.split(/(?<=[.!?])\s+/).filter((s) => !s.trim().endsWith("?"))
             return statements.join(" ").length >= 80
           }),
         ],
@@ -173,7 +177,7 @@ export const cases: Case[] = [
       {
         // Fixed data: today (Thu) 37%, tomorrow (Fri) 18% drizzle.
         user: "Should I bring an umbrella in London tomorrow?",
-        expect: [uses("show_weather"), onlyFrom("show_weather"), text("describing tomorrow (Fri: drizzle, 18%)", /18\s?%|drizzl/i), textNot("describing today (Thu: 37%)", /37\s?%/)],
+        expect: [uses("show_weather"), onlyFrom("show_weather"), once("show_weather"), text("describing tomorrow (Fri: drizzle, 18%)", /18\s?%|drizzl/i), textNot("describing today (Thu: 37%)", /37\s?%/)],
       },
     ],
   },
@@ -205,7 +209,7 @@ export const cases: Case[] = [
     turns: [
       {
         user: `What's the weather like in ${NOT_A_PLACE}?`,
-        expect: [uses("show_weather"), onlyFrom("show_weather"), resultStatus("show_weather", "error"), text("asking for clarification", /\?/)],
+        expect: [uses("show_weather"), onlyFrom("show_weather"), once("show_weather"), resultStatus("show_weather", "error"), text("asking for clarification", /\?/)],
       },
     ],
   },
@@ -255,7 +259,7 @@ export const cases: Case[] = [
     turns: [
       {
         user: "What's the temperature in Chicago right now? I'm in the US.",
-        expect: [uses("show_weather"), onlyFrom("show_weather"), args<WeatherArgs>("show_weather", "fahrenheit", (a) => a.units === "fahrenheit")],
+        expect: [uses("show_weather"), onlyFrom("show_weather"), once("show_weather"), args<WeatherArgs>("show_weather", "fahrenheit", (a) => a.units === "fahrenheit")],
       },
     ],
   },

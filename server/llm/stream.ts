@@ -41,15 +41,16 @@ export async function* streamChat(
     // Rules enforced by which tools are offered, not just asked for in
     // descriptions (evals showed the model breaking them occasionally):
     // - right after the user answered a choice, no second choice in a row
-    // - the second pass can show widgets, but can't start another fetch
+    // The second pass still offers data widgets: Sonnet, not seeing the one
+    // it had just called, told users it had no such tool. A call made there
+    // is still shown, but never gets a third pass.
     const justAnsweredChoice = messages
       .findLast((m) => m.role === "assistant")
       ?.parts.some((p) => p.type === "widget" && p.name === "show_choices")
-    const excluded = (name: string, pass: number) =>
-      (justAnsweredChoice && name === "show_choices") || (pass === 2 && data.hasResolver(name))
+    const excluded = (name: string) => justAnsweredChoice && name === "show_choices"
 
     for (let pass = 1; pass <= 2; pass++) {
-      const tools = definitions.filter((widget) => !excluded(widget.name, pass))
+      const tools = definitions.filter((widget) => !excluded(widget.name))
       const calls: ToolCall[] = []
       // Data being fetched, keyed by call id. Started as soon as args end,
       // overlapping with the rest of the stream.
