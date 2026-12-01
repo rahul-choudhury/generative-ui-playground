@@ -2,6 +2,10 @@
  * Building blocks for eval expectations. Each returns a Check: a function
  * that inspects one turn's outcome and returns a failure message or null.
  * All plain code, no model-as-judge: cheaper, and deterministic.
+ *
+ * Checks are "must" by default: a failure means the user saw something
+ * wrong (the wrong widget, wrong facts, a question instead of an answer).
+ * Wrap style preferences in nice(): they're reported, but never fail a case.
  */
 import { validateWidget } from "../widgets/validate"
 import type { Check, TurnOutcome, WidgetCall } from "./harness"
@@ -11,6 +15,9 @@ const describe = (turn: TurnOutcome) =>
 
 const find = (turn: TurnOutcome, name: string): WidgetCall | undefined =>
   turn.widgets.find((w) => w.name === name)
+
+/** Marks a check as a style preference: reported, never failing the case. */
+export const nice = (check: Check): Check => Object.assign((...a: Parameters<Check>) => check(...a), { nice: true as const })
 
 /** The turn calls this widget (possibly alongside others). */
 export const uses =
@@ -53,7 +60,8 @@ export const args =
     // Judge what the user saw: the arguments after validation (e.g. extra
     // choices dropped), not the model's raw call.
     const result = validateWidget(name, widget.args)
-    if (result.status !== "ok") return `${name}: not shown, so can't check ${what}: ${JSON.stringify(widget.args)}`
+    // Not shown at all: runCase already fails every case for that.
+    if (result.status !== "ok") return null
     return test(result.data as A) ? null : `${name}: expected ${what}, got ${JSON.stringify(result.data)}`
   }
 

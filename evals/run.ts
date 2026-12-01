@@ -5,11 +5,19 @@
  *   bun run evals --runs 3            each case 3×, to expose flaky behaviour
  *   bun run evals --filter weather    only cases whose name or group matches
  *   bun run evals --model claude-haiku-5-5   another model (default: the server's)
+ *   bun run evals --runs 3 --save-baseline   accept these pass rates as the baseline
  *
  * Separate from `bun test`: it calls the real model, so it costs money
- * (about a cent per full run) and results vary between runs. Exits non-zero
- * if any case fails.
+ * (Sonnet is ~$2 a full run with --runs 3; use --filter) and results vary
+ * between runs.
+ *
+ * Models are random, so one slip in a few runs isn't news. Each case's pass
+ * rate is compared with the model's baseline (evals/baselines/<model>.json,
+ * committed); only a clear drop counts as a regression. Exits non-zero on a
+ * regression, or, without a baseline, on any case that didn't pass every
+ * run. "nice" checks (style) are reported as warnings and never fail.
  */
+import { existsSync } from "node:fs"
 import { mkdir } from "node:fs/promises"
 import { modelProvider } from "../server/llm/models"
 import { reasoningEffort as openaiEffort } from "../server/llm/openai/client"
@@ -25,6 +33,7 @@ const flag = (name: string) => {
 const runs = Number(flag("runs") ?? 1)
 const filter = flag("filter")?.toLowerCase()
 const concurrency = Number(flag("concurrency") ?? 6)
+const saveBaseline = argv.includes("--save-baseline")
 const model = flag("model") ?? defaultModel
 if (!model || !isSelectableModel(model)) {
   console.error(`Model "${model}" isn't priced in server/llm/models.ts, or its provider has no API key.`)
@@ -55,6 +64,20 @@ console.log(`Running ${selected.length} case(s) × ${runs} run(s) on ${model}${r
 await Promise.all(Array.from({ length: concurrency }, worker))
 process.stdout.write("\r")
 
+// ─── Baseline ───────────────────────────────────────────────────────────────
+
+/** Pass rate per case name, from earlier runs the user accepted. */
+type Baseline = { model: string; savedAt: string; cases: Record<string, { rate: number; runs: number }> }
+
+const baselineFile = `evals/baselines/${model}.json`
+const baseline: Baseline | null = existsSync(baselineFile) ? await Bun.file(baselineFile).json() : null
+
+/**
+ * A regression is a drop of more than one run in three: with 3 runs, one
+ * slip from a case that's right ~95% of the time happens often by chance.
+ */
+const REGRESSION_MARGIN = 0.34
+
 // ─── Report ─────────────────────────────────────────────────────────────────
 
 /** What the model did in one turn, compactly: widgets with key args, then text. */
@@ -71,6 +94,7 @@ function summarizeTurn(turn: TurnOutcome) {
 const pad = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s.padEnd(n))
 let totalCost = 0
 let failedCases = 0
+const regressions: string[] = []
 let group = ""
 
 for (const testCase of selected) {
@@ -86,10 +110,19 @@ for (const testCase of selected) {
   }
   const mark = passes === caseRuns.length ? "✓" : passes === 0 ? "✗" : "~"
   const rate = runs > 1 ? ` ${passes}/${caseRuns.length}` : ""
+  const before = baseline?.cases[testCase.name]
+  const now = passes / caseRuns.length
+  let versus = ""
+  if (baseline && !before) versus = " (new)"
+  else if (before && now < before.rate - REGRESSION_MARGIN) {
+    versus = ` ↓ was ${Math.round(before.rate * 100)}%`
+    regressions.push(testCase.name)
+  } else if (before && now > before.rate + REGRESSION_MARGIN) versus = ` ↑ was ${Math.round(before.rate * 100)}%`
   // Show the last run: a failing one if there is one, so the report explains failures.
   const shown = caseRuns.find((r) => !r.passed) ?? caseRuns.at(-1)!
-  console.log(`  ${mark}${rate} ${pad(testCase.name, 48)} ${shown.turns.map(summarizeTurn).join("  ⟶  ")}`)
+  console.log(`  ${mark}${rate} ${pad(testCase.name + versus, 48)} ${shown.turns.map(summarizeTurn).join("  ⟶  ")}`)
   for (const failure of [...new Set(caseRuns.flatMap((r) => r.failures))]) console.log(`      ↳ ${failure}`)
+  for (const warning of [...new Set(caseRuns.flatMap((r) => r.warnings))]) console.log(`      ⚠ ${warning} (style, not failing)`)
 }
 
 const seconds = ((performance.now() - started) / 1000).toFixed(0)
@@ -115,4 +148,25 @@ await Bun.write(
 )
 console.log(`Details: ${file}`)
 
-process.exit(failedCases > 0 ? 1 : 0)
+if (saveBaseline) {
+  // Merged, so a --filter run only updates the cases it ran.
+  const cases = { ...baseline?.cases }
+  for (const c of selected) {
+    const caseRuns = results.get(c)!
+    cases[c.name] = { rate: caseRuns.filter((r) => r.passed).length / caseRuns.length, runs: caseRuns.length }
+  }
+  await mkdir("evals/baselines", { recursive: true })
+  await Bun.write(baselineFile, JSON.stringify({ model, savedAt: new Date().toISOString(), cases } satisfies Baseline, null, 2) + "\n")
+  console.log(`Saved baseline: ${baselineFile}`)
+} else if (baseline) {
+  console.log(
+    regressions.length > 0
+      ? `Regressed vs baseline (${baseline.savedAt.slice(0, 10)}): ${regressions.join(", ")}`
+      : `No regressions vs baseline (${baseline.savedAt.slice(0, 10)}).`
+  )
+} else {
+  console.log(`No baseline for ${model}; save one with --save-baseline.`)
+}
+
+const failed = saveBaseline ? false : baseline ? regressions.length > 0 : failedCases > 0
+process.exit(failed ? 1 : 0)

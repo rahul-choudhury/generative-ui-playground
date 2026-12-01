@@ -5,12 +5,17 @@
  */
 import { streamChat } from "../server/llm/stream"
 import type { Message, Part, StreamEvent, ToolResult } from "../shared/protocol"
+import { validateWidget } from "../widgets/validate"
 import { fixedData } from "./fixed-data"
 
 // ─── Cases ──────────────────────────────────────────────────────────────────
 
-/** Returns a failure message, or null if the check passed. */
-export type Check = (turn: TurnOutcome, conversation: TurnOutcome[]) => string | null
+/**
+ * Returns a failure message, or null if the check passed. A check is a
+ * "must" (the user saw something wrong) unless wrapped in nice() from
+ * checks.ts: a style preference, reported but never failing the case.
+ */
+export type Check = ((turn: TurnOutcome, conversation: TurnOutcome[]) => string | null) & { nice?: true }
 
 export type Turn =
   /** The user types a message. */
@@ -45,7 +50,15 @@ export type TurnOutcome = {
   error?: string
 }
 
-export type CaseRun = { passed: boolean; failures: string[]; turns: TurnOutcome[]; costUsd: number }
+export type CaseRun = {
+  /** No "must" check failed. */
+  passed: boolean
+  failures: string[]
+  /** Failed "nice" checks. */
+  warnings: string[]
+  turns: TurnOutcome[]
+  costUsd: number
+}
 
 export async function runCase(
   testCase: Case,
@@ -54,6 +67,7 @@ export async function runCase(
   const messages: Message[] = []
   const turns: TurnOutcome[] = []
   const failures: string[] = []
+  const warnings: string[] = []
 
   for (const [index, turn] of testCase.turns.entries()) {
     const user = userMessage(turn, turns)
@@ -71,14 +85,23 @@ export async function runCase(
       failures.push(`turn ${index + 1}: stream error: ${outcome.error}`)
       break
     }
+    // In every case: a widget the user saw as an error card is a failure,
+    // whatever the case checks.
+    for (const widget of outcome.widgets) {
+      const result = validateWidget(widget.name, widget.args)
+      if (result.status === "unknown") failures.push(`turn ${index + 1}: unknown widget ${widget.name}`)
+      if (result.status === "invalid") {
+        failures.push(`turn ${index + 1}: ${widget.name} shown as an error card: ${result.issues.join("; ")}`)
+      }
+    }
     for (const check of turn.expect) {
       const failure = check(outcome, turns)
-      if (failure) failures.push(`turn ${index + 1}: ${failure}`)
+      if (failure) (check.nice ? warnings : failures).push(`turn ${index + 1}: ${failure}`)
     }
   }
 
   const costUsd = turns.reduce((sum, t) => sum + t.costUsd, 0)
-  return { passed: failures.length === 0, failures, turns, costUsd }
+  return { passed: failures.length === 0, failures, warnings, turns, costUsd }
 }
 
 /** The user's side of a turn. A string means the turn couldn't be built. */

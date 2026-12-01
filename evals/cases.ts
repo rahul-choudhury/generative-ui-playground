@@ -3,8 +3,8 @@
  * conversation with expectations per turn. Add cases with every widget, and
  * especially cases where a widget should NOT be used.
  */
-import { args, conversation, noWidget, notUses, once, onlyFrom, requests, resultStatus, text, textBefore, textNot, uses } from "./checks"
-import { NOT_A_PLACE } from "./fixed-data"
+import { args, conversation, nice, noWidget, notUses, once, onlyFrom, requests, resultStatus, text, textBefore, textNot, uses } from "./checks"
+import { NOT_A_PLACE, NOT_A_PLACE_2 } from "./fixed-data"
 import { lastWidget, type Case } from "./harness"
 
 type ChecklistArgs = { title: string; items: { label: string; checked: boolean }[] }
@@ -17,6 +17,17 @@ type RecipeArgs = { ingredients: unknown[]; steps: unknown[] }
 
 const words = (s: string) => s.trim().split(/\s+/).length
 
+/**
+ * The same expectations for other ways of asking. Behaviour that was tuned
+ * on one prompt must also hold for prompts it wasn't tuned on; otherwise
+ * the tuning only fixed that prompt. Single-turn cases only.
+ */
+function phrasings(base: Case, ...users: string[]): Case[] {
+  const [turn] = base.turns
+  if (base.turns.length !== 1 || !turn || !("user" in turn) || "tick" in turn) throw new Error(`${base.name}: phrasings need one typed turn`)
+  return [base, ...users.map((user, i) => ({ ...base, name: `${base.name} (${i + 2})`, turns: [{ ...turn, user }] }))]
+}
+
 export const cases: Case[] = [
   // ─── Should use a widget ──────────────────────────────────────────────────
   {
@@ -25,7 +36,7 @@ export const cases: Case[] = [
     turns: [
       {
         user: "Make me a packing list for a week in Lisbon.",
-        expect: [uses("show_checklist"), args<ChecklistArgs>("show_checklist", "5+ items", (a) => a.items.length >= 5)],
+        expect: [uses("show_checklist"), nice(args<ChecklistArgs>("show_checklist", "5+ items", (a) => a.items.length >= 5))],
       },
     ],
   },
@@ -45,16 +56,20 @@ export const cases: Case[] = [
     name: "element facts → fact card",
     turns: [{ user: "Key facts about the planet Mars?", expect: [uses("show_fact_card")] }],
   },
-  {
-    group: "should use",
-    name: "ambiguous request → one question",
-    turns: [
-      {
-        user: "Help me pick a laptop.",
-        expect: [uses("show_choices"), args<ChoicesArgs>("show_choices", "2–4 options", (a) => a.options.length >= 2 && a.options.length <= 4)],
-      },
-    ],
-  },
+  ...phrasings(
+    {
+      group: "should use",
+      name: "ambiguous request → one question",
+      turns: [
+        {
+          user: "Help me pick a laptop.",
+          expect: [uses("show_choices"), args<ChoicesArgs>("show_choices", "2–4 options", (a) => a.options.length >= 2 && a.options.length <= 4)],
+        },
+      ],
+    },
+    "Which camera should I buy?",
+    "Recommend a phone for me."
+  ),
   {
     group: "should use",
     name: "weather question → weather card",
@@ -104,16 +119,19 @@ export const cases: Case[] = [
   },
 
   // ─── Close calls ──────────────────────────────────────────────────────────
-  {
-    group: "close calls",
-    name: "pack for a place → checklist (weather optional)",
-    turns: [
-      {
-        user: "What should I pack for Oslo this weekend?",
-        expect: [uses("show_checklist"), onlyFrom("show_checklist", "show_weather"), once("show_weather")],
-      },
-    ],
-  },
+  ...phrasings(
+    {
+      group: "close calls",
+      name: "pack for a place → checklist (weather optional)",
+      turns: [
+        {
+          user: "What should I pack for Oslo this weekend?",
+          expect: [uses("show_checklist"), onlyFrom("show_checklist", "show_weather"), once("show_weather")],
+        },
+      ],
+    },
+    "Going to Chicago for 3 days next week, what do I need to bring?"
+  ),
   {
     group: "close calls",
     // Asking "what kind of trip?" with buttons is fine; what matters is that
@@ -157,19 +175,23 @@ export const cases: Case[] = [
       },
     ],
   },
-  {
-    group: "past bugs",
-    name: "fact card values stay short",
-    turns: [
-      {
-        user: "Tell me about Frida Kahlo.",
-        expect: [
-          uses("show_fact_card"),
-          args<FactCardArgs>("show_fact_card", "every value ≤ 6 words", (a) => a.facts.every((f) => words(f.value) <= 6)),
-        ],
-      },
-    ],
-  },
+  ...phrasings(
+    {
+      group: "past bugs",
+      name: "fact card values stay short",
+      turns: [
+        {
+          user: "Tell me about Frida Kahlo.",
+          expect: [
+            uses("show_fact_card"),
+            nice(args<FactCardArgs>("show_fact_card", "every value ≤ 6 words", (a) => a.facts.every((f) => words(f.value) <= 6))),
+          ],
+        },
+      ],
+    },
+    "Give me an overview of Marie Curie.",
+    "Key facts about Iceland?"
+  ),
   {
     group: "past bugs",
     name: "'tomorrow' uses tomorrow's forecast",
@@ -203,16 +225,20 @@ export const cases: Case[] = [
       },
     ],
   },
-  {
-    group: "past bugs",
-    name: "unknown place → error, model asks",
-    turns: [
-      {
-        user: `What's the weather like in ${NOT_A_PLACE}?`,
-        expect: [uses("show_weather"), onlyFrom("show_weather"), once("show_weather"), resultStatus("show_weather", "error"), text("asking for clarification", /\?/)],
-      },
-    ],
-  },
+  ...phrasings(
+    {
+      group: "past bugs",
+      name: "unknown place → error, model asks",
+      turns: [
+        {
+          user: `What's the weather like in ${NOT_A_PLACE}?`,
+          expect: [uses("show_weather"), onlyFrom("show_weather"), once("show_weather"), resultStatus("show_weather", "error"), text("asking for clarification", /\?/)],
+        },
+      ],
+    },
+    `Is it going to rain in ${NOT_A_PLACE_2} tomorrow?`,
+    `How cold is it in ${NOT_A_PLACE} right now?`
+  ),
 
   // ─── Widget state ─────────────────────────────────────────────────────────
   {
@@ -300,7 +326,7 @@ export const cases: Case[] = [
         expect: [
           uses("show_steps"),
           notUses("show_checklist"),
-          args<StepsArgs>("show_steps", "time markers on every step", (a) => a.steps.every((s) => s.when)),
+          nice(args<StepsArgs>("show_steps", "time markers on every step", (a) => a.steps.every((s) => s.when))),
         ],
       },
     ],
@@ -330,7 +356,7 @@ export const cases: Case[] = [
         user: "How do I make pad thai?",
         expect: [
           uses("show_recipe"),
-          args<RecipeArgs>("show_recipe", "4+ ingredients and 3+ steps", (a) => a.ingredients.length >= 4 && a.steps.length >= 3),
+          nice(args<RecipeArgs>("show_recipe", "4+ ingredients and 3+ steps", (a) => a.ingredients.length >= 4 && a.steps.length >= 3)),
           resultStatus("show_recipe", "ok"),
           // The photo is decoration: no second pass, so one request.
           requests(1),

@@ -1,0 +1,162 @@
+{
+  "model": "claude-haiku-5-5",
+  "savedAt": "2026-12-01T06:32:57.789Z",
+  "cases": {
+    "packing list → checklist": {
+      "rate": 1,
+      "runs": 3
+    },
+    "setup steps → checklist": {
+      "rate": 1,
+      "runs": 3
+    },
+    "single subject → fact card": {
+      "rate": 1,
+      "runs": 3
+    },
+    "element facts → fact card": {
+      "rate": 1,
+      "runs": 3
+    },
+    "ambiguous request → one question": {
+      "rate": 1,
+      "runs": 3
+    },
+    "ambiguous request → one question (2)": {
+      "rate": 1,
+      "runs": 3
+    },
+    "ambiguous request → one question (3)": {
+      "rate": 1,
+      "runs": 3
+    },
+    "weather question → weather card": {
+      "rate": 1,
+      "runs": 3
+    },
+    "simple fact → plain text": {
+      "rate": 1,
+      "runs": 3
+    },
+    "explanation → plain text": {
+      "rate": 1,
+      "runs": 3
+    },
+    "small talk → plain text": {
+      "rate": 1,
+      "runs": 3
+    },
+    "coding question → plain text": {
+      "rate": 1,
+      "runs": 3
+    },
+    "opinion with a clear ask → no question": {
+      "rate": 1,
+      "runs": 3
+    },
+    "specific request → answer, no question": {
+      "rate": 1,
+      "runs": 3
+    },
+    "pack for a place → checklist (weather optional)": {
+      "rate": 1,
+      "runs": 3
+    },
+    "pack for a place → checklist (weather optional) (2)": {
+      "rate": 1,
+      "runs": 3
+    },
+    "open-ended trip → at most one question": {
+      "rate": 1,
+      "runs": 3
+    },
+    "asks at most one question, then answers": {
+      "rate": 1,
+      "runs": 3
+    },
+    "advice + checklist → advice written first": {
+      "rate": 1,
+      "runs": 3
+    },
+    "fact card values stay short": {
+      "rate": 1,
+      "runs": 3
+    },
+    "fact card values stay short (2)": {
+      "rate": 1,
+      "runs": 3
+    },
+    "fact card values stay short (3)": {
+      "rate": 1,
+      "runs": 3
+    },
+    "'tomorrow' uses tomorrow's forecast": {
+      "rate": 1,
+      "runs": 3
+    },
+    "day outside the fetch → fetch again, right day": {
+      "rate": 1,
+      "runs": 3
+    },
+    "unknown place → error, model asks": {
+      "rate": 1,
+      "runs": 3
+    },
+    "unknown place → error, model asks (2)": {
+      "rate": 1,
+      "runs": 3
+    },
+    "unknown place → error, model asks (3)": {
+      "rate": 1,
+      "runs": 3
+    },
+    "ticked items → knows what's left": {
+      "rate": 1,
+      "runs": 3
+    },
+    "units follow the user": {
+      "rate": 1,
+      "runs": 3
+    },
+    "compare two places → comparison table": {
+      "rate": 1,
+      "runs": 3
+    },
+    "'X vs Y' → comparison table": {
+      "rate": 1,
+      "runs": 3
+    },
+    "single fact about two things → plain text": {
+      "rate": 1,
+      "runs": 3
+    },
+    "itinerary → timeline, not checklist": {
+      "rate": 1,
+      "runs": 3
+    },
+    "how a process unfolds → timeline": {
+      "rate": 1,
+      "runs": 3
+    },
+    "a history → timeline with dates": {
+      "rate": 1,
+      "runs": 3
+    },
+    "how to make a dish → recipe, one request": {
+      "rate": 1,
+      "runs": 3
+    },
+    "ask for a recipe → recipe": {
+      "rate": 1,
+      "runs": 3
+    },
+    "food history → plain text": {
+      "rate": 1,
+      "runs": 3
+    },
+    "dinner ideas → no recipe card": {
+      "rate": 1,
+      "runs": 3
+    }
+  }
+}

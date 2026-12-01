@@ -14,6 +14,7 @@ import type { RecipeResult } from "../widgets/recipe/definition"
 import type { WeatherArgs, WeatherResult } from "../widgets/weather/definition"
 
 export const NOT_A_PLACE = "Qwxzvaltrop"
+export const NOT_A_PLACE_2 = "Brelvintasco"
 
 /** One week from Thu 5 Nov: [weather code, max, min, % chance of precipitation]. */
 const WEEK: [number, number, number, number][] = [
@@ -91,7 +92,7 @@ export const fixedData: DataSource = {
     if (name === "show_recipe") return { status: "ok", data: recipePhoto }
     if (name !== "show_weather") return { status: "error", message: "No fixed data for this widget." }
     const weatherArgs = validated.data as WeatherArgs
-    if (weatherArgs.location.toLowerCase() === NOT_A_PLACE.toLowerCase()) {
+    if ([NOT_A_PLACE, NOT_A_PLACE_2].some((p) => p.toLowerCase() === weatherArgs.location.toLowerCase())) {
       return { status: "error", message: `Couldn't find a place called “${weatherArgs.location}”.` }
     }
     return { status: "ok", data: weatherFor(weatherArgs) }
