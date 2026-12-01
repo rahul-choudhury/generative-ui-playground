@@ -41,16 +41,19 @@ export async function* streamChat(
     // Rules enforced by which tools are offered, not just asked for in
     // descriptions (evals showed the model breaking them occasionally):
     // - right after the user answered a choice, no second choice in a row
-    // The second pass still offers data widgets: Sonnet, not seeing the one
-    // it had just called, told users it had no such tool. A call made there
-    // is still shown, but never gets a third pass.
+    // - the second pass can't start another fetch after a successful one
+    //   (GPT-6 Luna refetched instead of answering). After a failed one it
+    //   still can: without the tool, Sonnet told users it had none. A call
+    //   made there is shown, but never gets a third pass.
     const justAnsweredChoice = messages
       .findLast((m) => m.role === "assistant")
       ?.parts.some((p) => p.type === "widget" && p.name === "show_choices")
-    const excluded = (name: string) => justAnsweredChoice && name === "show_choices"
+    let fetchFailed = false
+    const excluded = (name: string, pass: number) =>
+      (justAnsweredChoice && name === "show_choices") || (pass === 2 && !fetchFailed && data.hasResolver(name))
 
     for (let pass = 1; pass <= 2; pass++) {
-      const tools = definitions.filter((widget) => !excluded(widget.name))
+      const tools = definitions.filter((widget) => !excluded(widget.name, pass))
       const calls: ToolCall[] = []
       // Data being fetched, keyed by call id. Started as soon as args end,
       // overlapping with the rest of the stream.
@@ -68,6 +71,7 @@ export async function* streamChat(
       for (const [id, pending] of fetches) {
         const result = await pending
         results.set(id, result)
+        if (result.status === "error") fetchFailed = true
         yield { type: "tool-result", id, result }
       }
       // A second pass only happens when there's fetched data the model should
