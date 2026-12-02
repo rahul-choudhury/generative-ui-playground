@@ -1,0 +1,294 @@
+.card {
+  width: 100%;
+  overflow: hidden;
+}
+
+.head {
+  padding: var(--space-4) var(--space-5) 0;
+}
+
+.progress {
+  position: absolute;
+  inset: auto 0 0;
+  text-align: center;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--text-xs-line-height);
+}
+
+.title {
+  font-family: var(--font-serif);
+  font-size: var(--text-xl);
+  line-height: 1.375;
+  text-wrap: balance;
+}
+
+.titleSkeleton {
+  width: 12rem;
+  height: var(--space-5);
+  margin-block: var(--space-1);
+}
+
+/* Wide diagrams scroll sideways rather than shrinking their text. */
+.scroller {
+  overflow-x: auto;
+  padding: var(--space-6) var(--space-5);
+}
+
+.canvas {
+  position: relative;
+  margin-inline: auto;
+
+  /* Before the first layout, boxes are only rendered to be measured. */
+  &:not([data-ready]) > :not(.ghost) {
+    visibility: hidden;
+  }
+}
+
+.canvas > .node,
+.canvas > .edgeLabel,
+.canvas > .group,
+.canvas > .groupName {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.group {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-soft);
+}
+
+/* Positioned by the layout in a corner of its group that no arrow crosses.
+   The background keeps it readable when every corner is crossed. */
+.groupName {
+  padding-inline: var(--space-0-5);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-soft);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--text-xs-line-height);
+  white-space: nowrap;
+}
+
+.edges {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.edge {
+  fill: none;
+  stroke: var(--color-text-muted);
+  stroke-width: 1;
+  opacity: 0.7;
+  transition-property: opacity, stroke-width;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--ease-out-quad);
+
+  &[data-active] {
+    stroke: var(--color-text);
+    opacity: 1;
+  }
+}
+
+.arrowHead {
+  fill: var(--color-text-muted);
+  opacity: 0.7;
+  transition: opacity var(--duration-fast) var(--ease-out-quad);
+
+  &[data-active] {
+    fill: var(--color-text);
+    opacity: 1;
+  }
+}
+
+/* Beside its line, not on it: plain text, no chip. */
+.edgeLabel {
+  display: flex;
+  align-items: center;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  line-height: var(--text-xs-line-height);
+  white-space: nowrap;
+}
+
+.node {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: max-content;
+  min-width: 6rem;
+  max-width: 11rem;
+  min-height: var(--control-height-md);
+  padding: var(--space-1-5) var(--space-3-5);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--text-sm-line-height);
+  text-align: center;
+  text-wrap: balance;
+  transition-property: border-color, background-color, box-shadow;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--ease-out-quad);
+
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  &:enabled {
+    cursor: pointer;
+
+    @media (hover: hover) {
+      &:hover {
+        border-color: var(--color-text-muted);
+      }
+    }
+  }
+
+  &[data-popup-open] {
+    border-color: var(--color-text);
+    box-shadow: 0 0 0 1px var(--color-text);
+  }
+}
+
+/* Floats beside the clicked box (padding, surface and motion from the
+   library's popover). */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: min(20rem, calc(100vw - var(--space-8)));
+}
+
+.panelLabel {
+  font-size: 15px;
+  font-weight: var(--font-weight-medium);
+  line-height: var(--space-6);
+}
+
+.panelDetail {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--space-5);
+}
+
+.ask {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+
+  & > :first-child {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+/* Ghost diagram, before any box arrives. */
+.ghost {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.ghostBox {
+  height: 36px;
+  border-radius: var(--radius-md);
+}
+
+.ghostLine {
+  width: 1px;
+  height: 56px;
+  background: var(--color-border);
+}
+
+.ghostGroup {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px var(--space-8);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+/*
+ * The reveal, once the whole diagram has streamed in: the ghost fades out,
+ * the canvas grows to the diagram's height, boxes fade in rank by rank,
+ * each arrow draws itself from its source, and its arrowhead and label
+ * appear as it ends. Every element appears once, in its final place.
+ * Delays come from the component as --delay.
+ */
+.canvas[data-reveal] {
+  transition: height var(--duration-slow) var(--ease-out-cubic);
+
+  & > .ghost {
+    animation: fade-out var(--duration-normal) var(--ease-out-quad) both;
+  }
+
+  & > .node,
+  & > .group {
+    animation: appear 280ms var(--ease-out-cubic) var(--delay) both;
+  }
+
+  & > .groupName,
+  & > .edgeLabel,
+  & .arrowHead {
+    animation: fade-in 200ms var(--ease-out-quad) var(--delay) both;
+  }
+
+  & .edge {
+    stroke-dasharray: 1;
+    animation: draw 320ms var(--ease-in-out-cubic) var(--delay) both;
+  }
+}
+
+/* Opacity only: a scale here would also scale the translate that places
+   the box, sliding it toward the corner. */
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* The line grows from its start: pathLength is 1, so 1 is all of it. */
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas[data-reveal],
+  .canvas[data-reveal] > *,
+  .canvas[data-reveal] .edge,
+  .canvas[data-reveal] .arrowHead {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  .canvas[data-reveal] > .ghost {
+    display: none;
+  }
+}

@@ -14,6 +14,7 @@ type WeatherArgs = { location: string; country: string | null; days: number; uni
 type ComparisonArgs = { subjects: string[]; rows: { values: string[] }[] }
 type StepsArgs = { steps: { when: string | null }[] }
 type RecipeArgs = { ingredients: unknown[]; steps: unknown[] }
+type DiagramArgs = { nodes: { id: string; label: string }[]; edges: { from: string; to: string }[] }
 
 const words = (s: string) => s.trim().split(/\s+/).length
 
@@ -378,5 +379,58 @@ export const cases: Case[] = [
     group: "recipe",
     name: "dinner ideas → no recipe card",
     turns: [{ user: "Give me 5 ideas for a quick weeknight dinner.", expect: [notUses("show_recipe")] }],
+  },
+
+  // ─── Diagram ──────────────────────────────────────────────────────────────
+  {
+    group: "diagram",
+    name: "system architecture → diagram",
+    turns: [
+      {
+        user: "Draw the architecture of a URL shortener.",
+        expect: [
+          uses("show_diagram"),
+          notUses("show_steps"),
+          nice(args<DiagramArgs>("show_diagram", "4+ boxes, every box connected", (a) =>
+            a.nodes.length >= 4 && a.nodes.every((n) => a.edges.some((e) => e.from === n.id || e.to === n.id))
+          )),
+        ],
+      },
+    ],
+  },
+  {
+    group: "diagram",
+    name: "flow with a decision → diagram, not timeline",
+    turns: [{ user: "Map out a refund approval flow, including what happens when a refund is rejected.", expect: [uses("show_diagram"), notUses("show_steps")] }],
+  },
+  {
+    group: "diagram",
+    name: "change a diagram → redrawn whole, with the change",
+    turns: [
+      { user: "Diagram a simple web app: browser, API server and a Postgres database.", expect: [uses("show_diagram")] },
+      {
+        user: "Add a Redis cache between the API and the database.",
+        expect: [
+          uses("show_diagram"),
+          conversation("the new diagram keeps the old boxes and adds a cache", (turns) => {
+            const before = turns.at(-2)?.widgets.find((w) => w.name === "show_diagram")?.args as DiagramArgs | undefined
+            const after = turns.at(-1)?.widgets.find((w) => w.name === "show_diagram")?.args as DiagramArgs | undefined
+            if (!before || !after) return false
+            const labels = after.nodes.map((n) => n.label.toLowerCase()).join(" ")
+            return /redis|cache/.test(labels) && after.nodes.length > before.nodes.length
+          }),
+        ],
+      },
+    ],
+  },
+  {
+    group: "diagram",
+    name: "straight sequence → timeline, not diagram",
+    turns: [{ user: "What happens, step by step, when I type a URL into my browser?", expect: [notUses("show_diagram")] }],
+  },
+  {
+    group: "diagram",
+    name: "concept question → no diagram",
+    turns: [{ user: "What is a load balancer? Two sentences.", expect: [noWidget()] }],
   },
 ]

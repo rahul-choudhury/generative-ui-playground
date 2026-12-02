@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { Message, Part } from "../../../shared/protocol"
-import { toAnthropicMessages } from "./convert"
+import { definitions } from "../../../widgets/definitions"
+import { toAnthropicMessages, toAnthropicTool } from "./convert"
 import { toUsage } from "./usage"
 
 const user = (...parts: Part[]): Message => ({ id: crypto.randomUUID(), role: "user", parts })
@@ -92,5 +93,29 @@ describe("toUsage", () => {
 
   test("fast mode isn't priced here, so its cost is unknown rather than wrong", () => {
     expect(usage({ input_tokens: 10, speed: "fast" }).costUsd).toBeNull()
+  })
+})
+
+describe("toAnthropicTool", () => {
+  // Anthropic's published limits across all strict schemas in one request
+  // ("Schema complexity limits" in its structured outputs docs). Over them,
+  // every request fails with a 400. There's also an unpublished size cap
+  // that only the evals catch; a widget that trips it sets strict: false.
+  test("the strict tools stay within Anthropic's combined schema limits", () => {
+    const strict = definitions.map(toAnthropicTool).filter((tool) => tool.strict)
+    let unions = 0
+    let optional = 0
+    const walk = (node: unknown): void => {
+      if (node === null || typeof node !== "object") return
+      const schema = node as { type?: unknown; anyOf?: unknown; properties?: object; required?: string[] }
+      if (Array.isArray(schema.type) || schema.anyOf) unions++
+      if (schema.properties) optional += Object.keys(schema.properties).filter((k) => !schema.required?.includes(k)).length
+      Object.values(node).forEach(walk)
+    }
+    strict.forEach((tool) => walk(tool.input_schema))
+
+    expect(strict.length).toBeLessThanOrEqual(20)
+    expect(optional).toBeLessThanOrEqual(24)
+    expect(unions).toBeLessThanOrEqual(16)
   })
 })

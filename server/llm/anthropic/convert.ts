@@ -19,13 +19,18 @@ import { toHistory } from "../history"
  * mode. Anthropic's supports less of JSON Schema (no minLength, minimum,
  * maxItems, pattern…), so the SDK's transform moves those into the field's
  * description; Zod still enforces them on every call.
+ *
+ * Strict schemas share one grammar per request, with combined limits (16
+ * nullable fields, plus an unpublished size cap): see "Schema complexity
+ * limits" in Anthropic's structured outputs docs. Widgets with
+ * `strict: false` are sent unconstrained to stay under them.
  */
 export function toAnthropicTool(widget: WidgetDefinition): Tool {
   return {
     name: widget.name,
     description: widget.description,
     input_schema: transformJSONSchema(z.toJSONSchema(widget.schema)) as Tool["input_schema"],
-    strict: true,
+    strict: widget.strict ?? true,
   }
 }
 

@@ -76,6 +76,13 @@ export type WidgetDefinition<
   state?: WidgetStateConfig<z.infer<Schema>, StateSchema>
   /** Only for data widgets: the server fetches this after the call. */
   result?: WidgetResultConfig<z.infer<Schema>, ResultSchema>
+  /**
+   * false: don't ask providers that budget strict schemas to constrain this
+   * widget's arguments (default true). Anthropic caps the combined size of
+   * all strict schemas in a request, so large widgets opt out there and rely
+   * on Zod validation; providers without such a cap stay strict anyway.
+   */
+  strict?: boolean
 }
 
 /**

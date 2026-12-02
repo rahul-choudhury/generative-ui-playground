@@ -11,6 +11,7 @@ import { ChecklistSkeleton } from "./checklist/skeleton"
 import { Choices, ChoicesPending } from "./choices/component"
 import { ChoicesSkeleton } from "./choices/skeleton"
 import type { WidgetProps } from "./define"
+import { Diagram, DiagramPending, DiagramSkeleton } from "./diagram/component"
 import type { ArgsOf, ResultOf, StateOf, WidgetName } from "./definitions"
 import { FactCard, FactCardPending } from "./fact-card/component"
 import { FactCardSkeleton } from "./fact-card/skeleton"
@@ -45,6 +46,7 @@ export const components: { [N in WidgetName]: WidgetEntry<ArgsOf<N>, StateOf<N>,
   show_comparison: { Component: Comparison, Pending: ComparisonPending, Skeleton: ComparisonSkeleton },
   show_steps: { Component: Steps, Pending: StepsPending, Skeleton: StepsSkeleton },
   show_recipe: { Component: Recipe, Pending: RecipePending, Skeleton: RecipeSkeleton },
+  show_diagram: { Component: Diagram, Pending: DiagramPending, Skeleton: DiagramSkeleton },
 }
 
 /**
