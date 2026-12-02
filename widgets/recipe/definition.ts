@@ -29,17 +29,17 @@ export const recipeResultSchema = z.object({
   /** Null when no suitable photo was found; the card works without one. */
   image: z
     .object({
-      url: z.string().url(),
+      url: z.url(),
       width: z.number(),
       height: z.number(),
       /** The Wikipedia article the photo illustrates. */
-      article: z.object({ title: z.string(), url: z.string().url() }),
+      article: z.object({ title: z.string(), url: z.url() }),
       /** Attribution, as the photo's licence requires. */
       credit: z.object({
         author: z.string().nullable(),
         license: z.string().nullable(),
-        licenseUrl: z.string().url().nullable(),
-        fileUrl: z.string().url(),
+        licenseUrl: z.url().nullable(),
+        fileUrl: z.url(),
       }),
     })
     .nullable(),
